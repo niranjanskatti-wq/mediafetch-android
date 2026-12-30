@@ -173,20 +173,23 @@ private fun MediaFetchRoot(
     ) { /* Permissions granted or denied gracefully */ }
 
     LaunchedEffect(Unit) {
-        val needed = buildList {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                    add(Manifest.permission.POST_NOTIFICATIONS)
+        kotlinx.coroutines.delay(600L)
+        runCatching {
+            val needed = buildList {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                        add(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }
+                if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
+                    if (ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+                        add(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                    }
                 }
             }
-            if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
-                if (ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
-                    add(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                }
+            if (needed.isNotEmpty()) {
+                permissionLauncher.launch(needed.toTypedArray())
             }
-        }
-        if (needed.isNotEmpty()) {
-            permissionLauncher.launch(needed.toTypedArray())
         }
     }
 
@@ -285,6 +288,20 @@ private fun MediaFetchRoot(
                             selected = selected,
                             onClick = { currentTab = tab },
                             icon = {
+                                val iconContent: @Composable () -> Unit = {
+                                    if (tab.drawableRes != null) {
+                                        Icon(
+                                            painter = androidx.compose.ui.res.painterResource(id = tab.drawableRes),
+                                            contentDescription = tab.label
+                                        )
+                                    } else {
+                                        val vec = (if (selected) tab.selectedIcon else tab.unselectedIcon)!!
+                                        Icon(
+                                            imageVector = vec,
+                                            contentDescription = tab.label
+                                        )
+                                    }
+                                }
                                 if (tab == BottomTab.Library && activeDownloadCount > 0) {
                                     BadgedBox(
                                         badge = {
@@ -300,16 +317,10 @@ private fun MediaFetchRoot(
                                             }
                                         }
                                     ) {
-                                        Icon(
-                                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                            contentDescription = tab.label
-                                        )
+                                        iconContent()
                                     }
                                 } else {
-                                    Icon(
-                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                        contentDescription = tab.label
-                                    )
+                                    iconContent()
                                 }
                             },
                             label = {

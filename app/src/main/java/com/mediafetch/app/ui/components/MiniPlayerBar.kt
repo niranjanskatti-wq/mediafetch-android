@@ -1,5 +1,6 @@
 package com.mediafetch.app.ui.components
 
+import com.mediafetch.app.R
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -20,11 +21,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -32,6 +28,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -103,7 +100,7 @@ fun MiniPlayerBar(
                             )
                         } else {
                             Icon(
-                                imageVector = Icons.Rounded.MusicNote,
+                                painter = painterResource(R.drawable.ic_music_note),
                                 contentDescription = null,
                                 tint = CyanAccent,
                                 modifier = Modifier.size(22.dp)
@@ -142,7 +139,7 @@ fun MiniPlayerBar(
                                 modifier = Modifier.size(34.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.SkipPrevious,
+                                    painter = painterResource(R.drawable.ic_skip_previous),
                                     contentDescription = "Previous",
                                     tint = TextSecondary,
                                     modifier = Modifier.size(20.dp)
@@ -158,7 +155,7 @@ fun MiniPlayerBar(
                                 .background(CyanAccent.copy(alpha = 0.16f))
                         ) {
                             Icon(
-                                imageVector = if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                painter = painterResource(if (state.isPlaying) R.drawable.ic_pause else R.drawable.ic_play),
                                 contentDescription = if (state.isPlaying) "Pause" else "Play",
                                 tint = CyanAccent,
                                 modifier = Modifier.size(22.dp)
@@ -171,7 +168,7 @@ fun MiniPlayerBar(
                                 modifier = Modifier.size(34.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.SkipNext,
+                                    painter = painterResource(R.drawable.ic_skip_next),
                                     contentDescription = "Next",
                                     tint = TextSecondary,
                                     modifier = Modifier.size(20.dp)

@@ -21,14 +21,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Audiotrack
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -215,7 +211,7 @@ fun LibraryScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.DownloadDone,
+                            painter = painterResource(R.drawable.ic_download_done),
                             contentDescription = null,
                             tint = TextMuted,
                             modifier = Modifier.size(30.dp)
@@ -336,7 +332,7 @@ private fun ActiveDownloadCard(
                         )
                     } else {
                         Icon(
-                            imageVector = if (entity.isAudio) Icons.Rounded.Audiotrack else Icons.Rounded.Videocam,
+                            painter = painterResource(if (entity.isAudio) R.drawable.ic_music_note else R.drawable.ic_videocam),
                             contentDescription = null,
                             tint = CyanAccent
                         )
@@ -482,7 +478,7 @@ private fun FailedDownloadCard(
             }
             IconButton(onClick = onDelete) {
                 Icon(
-                    imageVector = Icons.Rounded.DeleteOutline,
+                    painter = painterResource(R.drawable.ic_delete_outline),
                     contentDescription = "Remove",
                     tint = TextSecondary
                 )
@@ -527,7 +523,7 @@ private fun CompletedDownloadCard(
                         )
                     } else {
                         Icon(
-                            imageVector = if (entity.isAudio) Icons.Rounded.Audiotrack else Icons.Rounded.Videocam,
+                            painter = painterResource(if (entity.isAudio) R.drawable.ic_music_note else R.drawable.ic_videocam),
                             contentDescription = null,
                             tint = CyanAccent,
                             modifier = Modifier.size(28.dp)
@@ -688,7 +684,7 @@ private fun CompletedDownloadCard(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = Icons.Rounded.DeleteOutline,
+                            painter = painterResource(R.drawable.ic_delete_outline),
                             contentDescription = "Delete",
                             tint = TextSecondary,
                             modifier = Modifier.size(18.dp)

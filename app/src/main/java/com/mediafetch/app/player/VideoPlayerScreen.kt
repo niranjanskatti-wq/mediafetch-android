@@ -27,18 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.AspectRatio
-import androidx.compose.material.icons.rounded.FastForward
-import androidx.compose.material.icons.rounded.FastRewind
-import androidx.compose.material.icons.rounded.FitScreen
-import androidx.compose.material.icons.rounded.Forward10
-import androidx.compose.material.icons.rounded.Fullscreen
-import androidx.compose.material.icons.rounded.FullscreenExit
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -336,7 +325,7 @@ fun VideoPlayerScreen(
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(
-                        imageVector = if ((skipIndicator ?: 0) < 0) Icons.Rounded.FastRewind else Icons.Rounded.FastForward,
+                        painter = painterResource(if ((skipIndicator ?: 0) < 0) R.drawable.ic_fast_rewind else R.drawable.ic_fast_forward),
                         contentDescription = null,
                         tint = CyanAccent,
                         modifier = Modifier.size(30.dp)
@@ -443,7 +432,7 @@ fun VideoPlayerScreen(
                             .background(Color.Black.copy(alpha = 0.45f))
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Replay10,
+                            painter = painterResource(R.drawable.ic_replay_10),
                             contentDescription = "Back 10 seconds",
                             tint = Color.White,
                             modifier = Modifier.size(30.dp)
@@ -470,7 +459,7 @@ fun VideoPlayerScreen(
                             )
                     ) {
                         Icon(
-                            imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            painter = painterResource(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play),
                             contentDescription = if (isPlaying) "Pause" else "Play",
                             tint = Color.White,
                             modifier = Modifier.size(40.dp)
@@ -491,7 +480,7 @@ fun VideoPlayerScreen(
                             .background(Color.Black.copy(alpha = 0.45f))
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Forward10,
+                            painter = painterResource(R.drawable.ic_forward_10),
                             contentDescription = "Forward 10 seconds",
                             tint = Color.White,
                             modifier = Modifier.size(30.dp)
@@ -564,7 +553,7 @@ fun VideoPlayerScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.Speed,
+                                        painter = painterResource(R.drawable.ic_speed),
                                         contentDescription = "Playback speed",
                                         tint = CyanAccent,
                                         modifier = Modifier.size(16.dp)
@@ -613,7 +602,7 @@ fun VideoPlayerScreen(
                             }
                         ) {
                             Icon(
-                                imageVector = if (isZoomed) Icons.Rounded.FitScreen else Icons.Rounded.AspectRatio,
+                                painter = painterResource(if (isZoomed) R.drawable.ic_fit_screen else R.drawable.ic_aspect_ratio),
                                 contentDescription = if (isZoomed) "Fit screen" else "Zoom crop",
                                 tint = if (isZoomed) CyanAccent else Color.White
                             )
@@ -627,7 +616,7 @@ fun VideoPlayerScreen(
                             }
                         ) {
                             Icon(
-                                imageVector = if (isLandscape) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,
+                                painter = painterResource(if (isLandscape) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen),
                                 contentDescription = if (isLandscape) "Exit fullscreen" else "Fullscreen",
                                 tint = Color.White
                             )

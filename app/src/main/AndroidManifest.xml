@@ -72,6 +72,13 @@
             </intent-filter>
         </activity>
 
+        <!-- Dedicated lightweight crash report screen -->
+        <activity
+            android:name=".CrashActivity"
+            android:exported="false"
+            android:process=":crash"
+            android:theme="@style/Theme.MediaFetch" />
+
         <!-- WorkManager Foreground Service type declaration (Android 14+) -->
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"

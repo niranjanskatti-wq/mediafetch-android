@@ -1,5 +1,6 @@
 package com.mediafetch.app.ui.screens
 
+import com.mediafetch.app.R
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -18,11 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Audiotrack
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material.icons.rounded.Videocam
-import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -34,6 +30,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -99,7 +96,7 @@ fun SettingsScreen(
         // Default Video Quality
         item {
             SettingsCard(
-                icon = Icons.Rounded.Videocam,
+                iconRes = R.drawable.ic_videocam,
                 title = "Default Video Quality",
                 subtitle = "Pre-selected resolution & container on Home"
             ) {
@@ -131,7 +128,7 @@ fun SettingsScreen(
         // Default Audio Quality
         item {
             SettingsCard(
-                icon = Icons.Rounded.Audiotrack,
+                iconRes = R.drawable.ic_music_note,
                 title = "Default Audio Settings",
                 subtitle = "Format & bitrate for Audio-Only downloads"
             ) {
@@ -170,7 +167,7 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Wifi,
+                        painter = painterResource(R.drawable.ic_wifi),
                         contentDescription = null,
                         tint = CyanAccent,
                         modifier = Modifier.size(22.dp)
@@ -206,7 +203,7 @@ fun SettingsScreen(
         // yt-dlp Binary Updater
         item {
             SettingsCard(
-                icon = Icons.Rounded.SystemUpdate,
+                iconRes = R.drawable.ic_system_update,
                 title = "yt-dlp Engine",
                 subtitle = "Version: ${settings.ytDlpVersion} • Runs locally with bundled FFmpeg"
             ) {
@@ -231,7 +228,7 @@ fun SettingsScreen(
                         Text("Updating yt-dlp…", fontWeight = FontWeight.SemiBold)
                     } else {
                         Icon(
-                            imageVector = Icons.Rounded.SystemUpdate,
+                            painter = painterResource(R.drawable.ic_system_update),
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
@@ -263,7 +260,7 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.Top
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Folder,
+                        painter = painterResource(R.drawable.ic_folder),
                         contentDescription = null,
                         tint = IndigoAccent,
                         modifier = Modifier
@@ -298,7 +295,7 @@ fun SettingsScreen(
 
 @Composable
 private fun SettingsCard(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    iconRes: Int,
     title: String,
     subtitle: String,
     content: @Composable () -> Unit
@@ -312,7 +309,7 @@ private fun SettingsCard(
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    imageVector = icon,
+                    painter = painterResource(iconRes),
                     contentDescription = null,
                     tint = CyanAccent,
                     modifier = Modifier.size(22.dp)

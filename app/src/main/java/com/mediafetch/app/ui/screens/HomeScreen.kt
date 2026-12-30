@@ -1,5 +1,6 @@
 package com.mediafetch.app.ui.screens
 
+import com.mediafetch.app.R
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -28,17 +29,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Audiotrack
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.ContentPaste
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -55,6 +49,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -140,7 +135,7 @@ fun HomeScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Download,
+                        painter = painterResource(R.drawable.ic_download),
                         contentDescription = null,
                         tint = Color.White,
                         modifier = Modifier.size(24.dp)
@@ -192,7 +187,7 @@ fun HomeScreen(
                         },
                         leadingIcon = {
                             Icon(
-                                imageVector = Icons.Rounded.Link,
+                                painter = painterResource(R.drawable.ic_link),
                                 contentDescription = null,
                                 tint = CyanAccent
                             )
@@ -253,7 +248,7 @@ fun HomeScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.ContentPaste,
+                                    painter = painterResource(R.drawable.ic_paste),
                                     contentDescription = null,
                                     tint = CyanBright,
                                     modifier = Modifier.size(18.dp)
@@ -326,7 +321,7 @@ fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.ErrorOutline,
+                            painter = painterResource(R.drawable.ic_error_outline),
                             contentDescription = null,
                             tint = ErrorRed,
                             modifier = Modifier.size(22.dp)
@@ -489,7 +484,7 @@ private fun MetadataPreviewCard(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.PlaylistPlay,
+                                painter = painterResource(R.drawable.ic_playlist_play),
                                 contentDescription = null,
                                 tint = CyanBright,
                                 modifier = Modifier.size(16.dp)
@@ -567,14 +562,14 @@ private fun MetadataPreviewCard(
             ) {
                 MediaKindTab(
                     label = "Video",
-                    icon = Icons.Rounded.Videocam,
+                    iconRes = R.drawable.ic_videocam,
                     selected = uiState.selectedKind == MediaKind.VIDEO,
                     onClick = { onSelectKind(MediaKind.VIDEO) },
                     modifier = Modifier.weight(1f)
                 )
                 MediaKindTab(
                     label = "Audio Only",
-                    icon = Icons.Rounded.Audiotrack,
+                    iconRes = R.drawable.ic_music_note,
                     selected = uiState.selectedKind == MediaKind.AUDIO,
                     onClick = { onSelectKind(MediaKind.AUDIO) },
                     modifier = Modifier.weight(1f)
@@ -815,7 +810,7 @@ private fun MetadataPreviewCard(
                         )
                     } else {
                         Icon(
-                            imageVector = Icons.Rounded.Download,
+                            painter = painterResource(R.drawable.ic_download),
                             contentDescription = null,
                             tint = if (canDownload) Color.White else TextMuted,
                             modifier = Modifier.size(20.dp)
@@ -837,7 +832,7 @@ private fun MetadataPreviewCard(
 @Composable
 private fun MediaKindTab(
     label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    iconRes: Int,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -855,7 +850,7 @@ private fun MediaKindTab(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                imageVector = icon,
+                painter = painterResource(iconRes),
                 contentDescription = null,
                 tint = if (selected) CyanBright else TextSecondary,
                 modifier = Modifier.size(18.dp)

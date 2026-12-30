@@ -15,12 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -113,7 +108,7 @@ fun FullAudioPlayerSheet(
                     )
                 } else {
                     Icon(
-                        imageVector = Icons.Rounded.MusicNote,
+                        painter = painterResource(R.drawable.ic_music_note),
                         contentDescription = null,
                         tint = CyanAccent,
                         modifier = Modifier.size(72.dp)
@@ -193,7 +188,7 @@ fun FullAudioPlayerSheet(
                     modifier = Modifier.size(50.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.SkipPrevious,
+                        painter = painterResource(R.drawable.ic_skip_previous),
                         contentDescription = "Previous track",
                         tint = if (state.hasPrevious) TextPrimary else TextSecondary.copy(alpha = 0.35f),
                         modifier = Modifier.size(34.dp)
@@ -208,7 +203,7 @@ fun FullAudioPlayerSheet(
                         .background(Brush.linearGradient(listOf(CyanAccent, IndigoAccent)))
                 ) {
                     Icon(
-                        imageVector = if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        painter = painterResource(if (state.isPlaying) R.drawable.ic_pause else R.drawable.ic_play),
                         contentDescription = if (state.isPlaying) "Pause" else "Play",
                         tint = Color.White,
                         modifier = Modifier.size(38.dp)
@@ -221,7 +216,7 @@ fun FullAudioPlayerSheet(
                     modifier = Modifier.size(50.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.SkipNext,
+                        painter = painterResource(R.drawable.ic_skip_next),
                         contentDescription = "Next track",
                         tint = if (state.hasNext) TextPrimary else TextSecondary.copy(alpha = 0.35f),
                         modifier = Modifier.size(34.dp)
