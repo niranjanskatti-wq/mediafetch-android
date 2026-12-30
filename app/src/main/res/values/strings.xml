@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MediaFetch</string>
+    <string name="download_channel_name">Downloads</string>
+    <string name="download_channel_desc">Shows active video and audio download progress</string>
+    <string name="completed_channel_name">Completed Downloads</string>
+    <string name="completed_channel_desc">Notifies when downloads finish</string>
+    <string name="playback_channel_name">Audio Playback</string>
+    <string name="playback_channel_desc">Background audio playback controls</string>
+</resources>
