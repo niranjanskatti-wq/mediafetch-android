@@ -54,8 +54,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         if (_isUpdatingYtDlp.value) return
         viewModelScope.launch {
             _isUpdatingYtDlp.value = true
-            _updateMessage.value = "Checking for yt-dlp updates…"
-            when (val result = YtDlpEngine.updateBinary(app)) {
+            _updateMessage.value = "Updating yt-dlp (Nightly)…"
+            when (val result = YtDlpEngine.updateBinary(app, useNightly = true)) {
                 is UpdateResult.Updated -> {
                     prefs.setYtDlpVersion(result.version)
                     _updateMessage.value = "Updated yt-dlp to ${result.version}"

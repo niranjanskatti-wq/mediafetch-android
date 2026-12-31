@@ -458,6 +458,7 @@ private fun MediaFetchRoot(
                     onTogglePlaylistItem = homeVm::togglePlaylistItem,
                     onSelectAllPlaylist = homeVm::setAllPlaylistSelected,
                     onStartDownload = homeVm::startDownload,
+                    onUpdateAndRetry = homeVm::updateYtDlpAndRetry,
                     bottomContentPadding = bottomPad
                 )
 

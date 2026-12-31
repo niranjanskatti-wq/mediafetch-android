@@ -104,6 +104,7 @@ fun HomeScreen(
     onTogglePlaylistItem: (String) -> Unit,
     onSelectAllPlaylist: (Boolean) -> Unit,
     onStartDownload: () -> Unit,
+    onUpdateAndRetry: () -> Unit = {},
     bottomContentPadding: PaddingValues = PaddingValues(0.dp)
 ) {
     val clipboard = LocalClipboardManager.current
@@ -302,12 +303,33 @@ fun HomeScreen(
             }
         }
 
-        // Loading Shimmer
+        // Loading Shimmer + Live Status
         if (uiState.isFetching) {
-            item { MetadataShimmerCard() }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(14.dp),
+                            color = CyanBright,
+                            strokeWidth = 2.dp
+                        )
+                        Text(
+                            text = uiState.fetchingStatus,
+                            color = CyanBright,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                    MetadataShimmerCard()
+                }
+            }
         }
 
-        // Error Banner
+        // Error Banner with Retry & Update yt-dlp action
         if (!uiState.isFetching && uiState.errorMessage != null) {
             item {
                 Surface(
@@ -316,30 +338,66 @@ fun HomeScreen(
                     border = BorderStroke(1.dp, ErrorRed.copy(alpha = 0.45f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_error_outline),
-                            contentDescription = null,
-                            tint = ErrorRed,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = uiState.errorMessage,
-                            color = TextPrimary,
-                            fontSize = 13.sp,
-                            modifier = Modifier.weight(1f)
-                        )
-                        if (uiState.urlInput.isNotBlank()) {
-                            IconButton(onClick = onFetch) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Refresh,
-                                    contentDescription = "Retry",
-                                    tint = CyanBright
-                                )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_error_outline),
+                                contentDescription = null,
+                                tint = ErrorRed,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                text = uiState.errorMessage,
+                                color = TextPrimary,
+                                fontSize = 13.sp,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (uiState.urlInput.isNotBlank()) {
+                                IconButton(onClick = onFetch) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Refresh,
+                                        contentDescription = "Retry",
+                                        tint = CyanBright
+                                    )
+                                }
+                            }
+                        }
+                        if (uiState.urlInput.isNotBlank() &&
+                            (uiState.errorMessage.contains("yt-dlp", ignoreCase = true) ||
+                                uiState.errorMessage.contains("reload", ignoreCase = true) ||
+                                uiState.errorMessage.contains("blocked", ignoreCase = true))
+                        ) {
+                            Surface(
+                                onClick = onUpdateAndRetry,
+                                color = IndigoAccent.copy(alpha = 0.25f),
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, IndigoAccent.copy(alpha = 0.6f))
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 10.dp),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_system_update),
+                                        contentDescription = null,
+                                        tint = CyanBright,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = "Update yt-dlp & Retry",
+                                        color = CyanBright,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
                             }
                         }
                     }

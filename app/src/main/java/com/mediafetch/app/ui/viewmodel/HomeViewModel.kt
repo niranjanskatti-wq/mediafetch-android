@@ -27,6 +27,8 @@ data class HomeUiState(
     val urlInput: String = "",
     val detectedPlatform: PlatformType? = null,
     val isFetching: Boolean = false,
+    val fetchingStatus: String = "Fetching media info…",
+    val isUpdatingEngine: Boolean = false,
     val metadata: MediaMetadata? = null,
     val errorMessage: String? = null,
     val selectedKind: MediaKind = MediaKind.VIDEO,
@@ -141,6 +143,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     urlInput = url,
                     detectedPlatform = PlatformType.detect(url),
                     isFetching = true,
+                    fetchingStatus = "Preparing engine…",
                     metadata = null,
                     errorMessage = null,
                     selectedPlaylistIds = emptySet(),
@@ -148,7 +151,12 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
 
-            val result = YtDlpEngine.fetchMetadata(app, url)
+            val result = YtDlpEngine.fetchMetadata(app, url) { status ->
+                _uiState.update { it.copy(fetchingStatus = status) }
+            }
+            YtDlpEngine.getCurrentVersion(app)?.let { ver ->
+                runCatching { repository.preferences.setYtDlpVersion(ver) }
+            }
             result.fold(
                 onSuccess = { meta ->
                     _uiState.update {
@@ -173,6 +181,38 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
             )
+        }
+    }
+
+    fun updateYtDlpAndRetry() {
+        val currentUrl = _uiState.value.urlInput
+        if (_uiState.value.isUpdatingEngine) return
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isUpdatingEngine = true,
+                    isFetching = true,
+                    fetchingStatus = "Updating yt-dlp (Nightly)…",
+                    errorMessage = null
+                )
+            }
+            when (val res = YtDlpEngine.updateBinary(app, useNightly = true)) {
+                is com.mediafetch.app.engine.UpdateResult.Updated -> {
+                    repository.preferences.setYtDlpVersion(res.version)
+                    _events.emit(HomeEvent.ShowMessage("Updated yt-dlp to ${res.version}"))
+                }
+                is com.mediafetch.app.engine.UpdateResult.AlreadyUpToDate -> {
+                    YtDlpEngine.getCurrentVersion(app)?.let { repository.preferences.setYtDlpVersion(it) }
+                    _events.emit(HomeEvent.ShowMessage("yt-dlp is already up to date"))
+                }
+                is com.mediafetch.app.engine.UpdateResult.Failed -> {
+                    _events.emit(HomeEvent.ShowMessage("Update failed: ${res.message}"))
+                }
+            }
+            _uiState.update { it.copy(isUpdatingEngine = false, isFetching = false) }
+            if (currentUrl.isNotBlank()) {
+                fetchMetadata(currentUrl)
+            }
         }
     }
 

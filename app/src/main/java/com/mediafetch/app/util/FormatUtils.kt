@@ -13,8 +13,38 @@ object FormatUtils {
         if (rawText.isNullOrBlank()) return null
         val matcher = URL_PATTERN.matcher(rawText.trim())
         return if (matcher.find()) {
-            matcher.group(1)?.trimEnd('.', ',', ')', ']', '>', '"', '\'')
+            val found = matcher.group(1)?.trimEnd('.', ',', ')', ']', '>', '"', '\'')
+            found?.let { cleanTrackingParams(it) }
         } else null
+    }
+
+    fun cleanTrackingParams(url: String): String {
+        return runCatching {
+            val uri = android.net.Uri.parse(url.trim())
+            val host = uri.host?.lowercase(Locale.US).orEmpty()
+            val trackingKeys = setOf(
+                "si", "pp", "feature", "igsh", "igshid", "fbclid",
+                "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content"
+            )
+            val queryNames = uri.queryParameterNames
+            if (queryNames.isEmpty() || queryNames.none { it.lowercase(Locale.US) in trackingKeys }) {
+                return@runCatching url.trim()
+            }
+            val builder = uri.buildUpon().clearQuery()
+            for (name in queryNames) {
+                if (name.lowercase(Locale.US) !in trackingKeys) {
+                    uri.getQueryParameters(name).forEach { value ->
+                        builder.appendQueryParameter(name, value)
+                    }
+                }
+            }
+            // Keep canonical watch URL for youtube.com, keep short youtu.be/ID tidy
+            if (host.contains("youtu.be") || host.contains("youtube.com") || host.contains("instagram.com")) {
+                builder.build().toString()
+            } else {
+                url.trim()
+            }
+        }.getOrDefault(url.trim())
     }
 
     fun isValidHttpUrl(text: String): Boolean {
