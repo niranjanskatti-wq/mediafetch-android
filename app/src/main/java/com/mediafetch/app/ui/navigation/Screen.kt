@@ -9,18 +9,19 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.mediafetch.app.R
 
-sealed class BottomTab(
+enum class BottomTab(
     val route: String,
     val label: String,
     val selectedIcon: ImageVector? = null,
     val unselectedIcon: ImageVector? = null,
     @DrawableRes val drawableRes: Int? = null
 ) {
-    data object Home : BottomTab("home", "Home", Icons.Rounded.Home, Icons.Outlined.Home)
-    data object Library : BottomTab("library", "Library", drawableRes = R.drawable.ic_download)
-    data object Settings : BottomTab("settings", "Settings", Icons.Rounded.Settings, Icons.Outlined.Settings)
+    Home("home", "Home", Icons.Rounded.Home, Icons.Outlined.Home),
+    Library("library", "Library", drawableRes = R.drawable.ic_download),
+    Settings("settings", "Settings", Icons.Rounded.Settings, Icons.Outlined.Settings);
 
     companion object {
-        val items = listOf(Home, Library, Settings)
+        val items: List<BottomTab>
+            get() = entries
     }
 }

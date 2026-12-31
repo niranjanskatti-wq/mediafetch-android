@@ -38,7 +38,7 @@ class CrashActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.parseColor("#0F172A"))
-            setPadding(40, 80, 40, 40)
+            setPadding(40, 140, 40, 40)
         }
 
         val title = TextView(this).apply {
