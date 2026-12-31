@@ -72,12 +72,23 @@
             </intent-filter>
         </activity>
 
-        <!-- Dedicated lightweight crash report screen -->
+        <!-- Dedicated lightweight crash report screen (same process, zero compose/DB deps) -->
         <activity
             android:name=".CrashActivity"
             android:exported="false"
-            android:process=":crash"
             android:theme="@style/Theme.MediaFetch" />
+
+        <!-- Disable eager WorkManager startup initializer so cold launch does zero SQLite work -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+        </provider>
 
         <!-- WorkManager Foreground Service type declaration (Android 14+) -->
         <service

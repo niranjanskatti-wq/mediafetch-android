@@ -82,24 +82,117 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.parseColor("#0F172A"))
-        )
-        handleIncomingIntent(intent)
 
-        setContent {
-            MediaFetchTheme {
-                val app = application as MediaFetchApp
-                MediaFetchRoot(
-                    app = app,
-                    sharedUrlFlow = sharedUrlFlow,
-                    onConsumeSharedUrl = { sharedUrlFlow.value = null },
-                    openLibraryTrigger = openLibraryTrigger,
-                    onConsumeOpenLibrary = { openLibraryTrigger.value = false }
-                )
+        // If the previous launch recorded an uncaught crash, show it immediately with Copy/Continue
+        val crashFile = java.io.File(filesDir, MediaFetchApp.LAST_CRASH_FILE)
+        if (crashFile.exists() && intent?.getBooleanExtra("skip_crash_report", false) != true) {
+            val savedTrace = runCatching { crashFile.readText() }.getOrNull()
+            if (!savedTrace.isNullOrBlank()) {
+                runCatching { crashFile.delete() }
+                showInlineCrashView(savedTrace)
+                return
             }
         }
+
+        try {
+            runCatching {
+                enableEdgeToEdge(
+                    statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+                    navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.parseColor("#0F172A"))
+                )
+            }
+            handleIncomingIntent(intent)
+
+            setContent {
+                MediaFetchTheme {
+                    val app = application as MediaFetchApp
+                    MediaFetchRoot(
+                        app = app,
+                        sharedUrlFlow = sharedUrlFlow,
+                        onConsumeSharedUrl = { sharedUrlFlow.value = null },
+                        openLibraryTrigger = openLibraryTrigger,
+                        onConsumeOpenLibrary = { openLibraryTrigger.value = false }
+                    )
+                }
+            }
+        } catch (t: Throwable) {
+            showInlineCrashView(MediaFetchApp.buildCrashReport(Thread.currentThread(), t))
+        }
+    }
+
+    private fun showInlineCrashView(trace: String) {
+        val root = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setBackgroundColor(android.graphics.Color.parseColor("#0F172A"))
+            setPadding(40, 80, 40, 40)
+        }
+        root.addView(android.widget.TextView(this).apply {
+            text = "MediaFetch Error Report"
+            setTextColor(android.graphics.Color.parseColor("#EF4444"))
+            textSize = 20f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+        })
+        root.addView(android.widget.TextView(this).apply {
+            text = "Tap Copy Error Log and share it so this can be fixed."
+            setTextColor(android.graphics.Color.parseColor("#94A3B8"))
+            textSize = 13f
+            setPadding(0, 12, 0, 20)
+        })
+        val btnRow = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.HORIZONTAL
+            setPadding(0, 0, 0, 20)
+        }
+        btnRow.addView(android.widget.Button(this).apply {
+            text = "Copy Error Log"
+            setBackgroundColor(android.graphics.Color.parseColor("#06B6D4"))
+            setTextColor(android.graphics.Color.parseColor("#0F172A"))
+            layoutParams = android.widget.LinearLayout.LayoutParams(
+                0,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+                1f
+            ).apply { marginEnd = 12 }
+            setOnClickListener {
+                val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("MediaFetch Crash", trace))
+                android.widget.Toast.makeText(this@MainActivity, "Copied error log!", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        })
+        btnRow.addView(android.widget.Button(this).apply {
+            text = "Try Opening"
+            setBackgroundColor(android.graphics.Color.parseColor("#334155"))
+            setTextColor(android.graphics.Color.WHITE)
+            layoutParams = android.widget.LinearLayout.LayoutParams(
+                0,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+                1f
+            )
+            setOnClickListener {
+                startActivity(Intent(this@MainActivity, MainActivity::class.java).apply {
+                    putExtra("skip_crash_report", true)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                })
+                finish()
+            }
+        })
+        root.addView(btnRow)
+        val scroll = android.widget.ScrollView(this).apply {
+            setBackgroundColor(android.graphics.Color.parseColor("#1E293B"))
+            setPadding(24, 24, 24, 24)
+            layoutParams = android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+        }
+        scroll.addView(android.widget.TextView(this).apply {
+            text = trace
+            setTextColor(android.graphics.Color.parseColor("#F8FAFC"))
+            textSize = 11f
+            typeface = android.graphics.Typeface.MONOSPACE
+            setTextIsSelectable(true)
+        })
+        root.addView(scroll)
+        setContentView(root)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -173,7 +266,8 @@ private fun MediaFetchRoot(
     ) { /* Permissions granted or denied gracefully */ }
 
     LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(600L)
+        kotlinx.coroutines.delay(800L)
+        runCatching { com.mediafetch.app.engine.DownloadWorker.ensureNotificationChannels(context) }
         runCatching {
             val needed = buildList {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

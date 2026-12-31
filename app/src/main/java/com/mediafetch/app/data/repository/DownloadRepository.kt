@@ -25,14 +25,14 @@ import java.util.UUID
 
 class DownloadRepository(private val context: Context) {
     private val appContext = context.applicationContext
-    private val dao = AppDatabase.getInstance(appContext).downloadDao()
-    private val workManager = WorkManager.getInstance(appContext)
-    val preferences = UserPreferences(appContext)
+    private val dao by lazy { AppDatabase.getInstance(appContext).downloadDao() }
+    private val workManager by lazy { WorkManager.getInstance(appContext) }
+    val preferences by lazy { UserPreferences(appContext) }
 
-    val allDownloads: Flow<List<DownloadEntity>> = dao.observeAll()
-    val activeDownloads: Flow<List<DownloadEntity>> = dao.observeActive()
-    val completedDownloads: Flow<List<DownloadEntity>> = dao.observeCompleted()
-    val completedAudio: Flow<List<DownloadEntity>> = dao.observeCompletedAudio()
+    val allDownloads: Flow<List<DownloadEntity>> by lazy { dao.observeAll() }
+    val activeDownloads: Flow<List<DownloadEntity>> by lazy { dao.observeActive() }
+    val completedDownloads: Flow<List<DownloadEntity>> by lazy { dao.observeCompleted() }
+    val completedAudio: Flow<List<DownloadEntity>> by lazy { dao.observeCompletedAudio() }
 
     fun observeDownloadById(id: Long): Flow<DownloadEntity?> = dao.observeById(id)
 
