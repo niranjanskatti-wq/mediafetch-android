@@ -439,10 +439,16 @@ private fun FailedDownloadCard(
     onRetry: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val context = LocalContext.current
+    var showErrorDialog by remember { mutableStateOf(false) }
     val isFailed = entity.statusEnum == DownloadStatus.FAILED
     val accent = if (isFailed) ErrorRed else WarningAmber
+    val errorText = if (isFailed) entity.errorMessage ?: "Download failed" else "Cancelled"
+
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = isFailed) { showErrorDialog = true },
         color = SurfaceDark,
         shape = RoundedCornerShape(16.dp),
         border = BorderStroke(1.dp, accent.copy(alpha = 0.35f))
@@ -462,12 +468,19 @@ private fun FailedDownloadCard(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = if (isFailed) entity.errorMessage ?: "Download failed" else "Cancelled",
+                    text = errorText,
                     color = accent,
                     fontSize = 11.sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
+                if (isFailed) {
+                    Text(
+                        text = "Tap for full details • ${entity.qualityLabel}",
+                        color = TextMuted,
+                        fontSize = 10.sp
+                    )
+                }
             }
             IconButton(onClick = onRetry) {
                 Icon(
@@ -484,6 +497,38 @@ private fun FailedDownloadCard(
                 )
             }
         }
+    }
+
+    if (showErrorDialog) {
+        AlertDialog(
+            onDismissRequest = { showErrorDialog = false },
+            containerColor = SurfaceDark,
+            title = { Text("Download Error Details", color = TextPrimary, fontSize = 16.sp) },
+            text = {
+                Text(
+                    text = "${entity.title}\n${entity.qualityLabel}\n\n$errorText",
+                    color = TextSecondary,
+                    fontSize = 12.sp
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("MediaFetch Error", "${entity.title} (${entity.qualityLabel}): $errorText"))
+                        android.widget.Toast.makeText(context, "Error copied!", android.widget.Toast.LENGTH_SHORT).show()
+                        showErrorDialog = false
+                    }
+                ) {
+                    Text("Copy", color = CyanBright, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showErrorDialog = false }) {
+                    Text("Close", color = TextSecondary)
+                }
+            }
+        )
     }
 }
 

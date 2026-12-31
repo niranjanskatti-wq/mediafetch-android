@@ -45,21 +45,33 @@ object YtDlpEngine {
     @Volatile
     private var attemptedAutoUpdateThisSession = false
 
-    // Remember which YouTube extractor-args worked best for a given URL so downloads reuse it
-    private val winningYoutubeArgs = ConcurrentHashMap<String, String?>()
+    // Remember which YouTube client strategy worked best for a given URL
+    private val winningYoutubeStrategy = ConcurrentHashMap<String, ClientStrategy>()
 
     private data class ClientStrategy(
         val label: String,
         val extractorArgs: String?,
-        val forceIpv4: Boolean = false
+        val forceIpv4: Boolean = false,
+        val progressiveOnly: Boolean = false
     )
 
-    private val YOUTUBE_CLIENT_STRATEGIES = listOf(
+    // Ordered for late-2026 YouTube reliability: avoid broken tv/android_vr defaults first
+    private val YOUTUBE_INFO_STRATEGIES = listOf(
+        ClientStrategy("default_clean", "youtube:player_client=default,-tv,-android_vr", forceIpv4 = false),
+        ClientStrategy("android", "youtube:player_client=android", forceIpv4 = false),
+        ClientStrategy("ios", "youtube:player_client=ios", forceIpv4 = false),
         ClientStrategy("default", null, forceIpv4 = false),
-        ClientStrategy("android_vr", "youtube:player_client=android_vr,android", forceIpv4 = false),
-        ClientStrategy("android_ios", "youtube:player_client=android,ios", forceIpv4 = false),
-        ClientStrategy("tv_embedded", "youtube:player_client=tv,web_embedded,web_safari", forceIpv4 = true),
-        ClientStrategy("mweb_ipv4", "youtube:player_client=android_testsuite,mweb,web", forceIpv4 = true)
+        ClientStrategy("web_safari", "youtube:player_client=web_safari,web_embedded", forceIpv4 = true),
+        ClientStrategy("android_ipv4", "youtube:player_client=android,ios", forceIpv4 = true)
+    )
+
+    private val YOUTUBE_DOWNLOAD_STRATEGIES = listOf(
+        ClientStrategy("default_clean", "youtube:player_client=default,-tv,-android_vr", forceIpv4 = false),
+        ClientStrategy("android", "youtube:player_client=android", forceIpv4 = false),
+        ClientStrategy("ios", "youtube:player_client=ios", forceIpv4 = false),
+        ClientStrategy("default", null, forceIpv4 = false),
+        ClientStrategy("web_safari_ipv4", "youtube:player_client=web_safari,web_embedded", forceIpv4 = true),
+        ClientStrategy("android_progressive", "youtube:player_client=android", forceIpv4 = true, progressiveOnly = true)
     )
 
     suspend fun ensureInitialized(context: Context) {
@@ -106,8 +118,7 @@ object YtDlpEngine {
                 }
                 val status = try {
                     YoutubeDL.getInstance().updateYoutubeDL(appContext, channel)
-                } catch (primaryErr: Exception) {
-                    // Fallback to the alternate channel if GitHub throttles or fails
+                } catch (_: Exception) {
                     val fallbackChannel = if (useNightly) {
                         YoutubeDL.UpdateChannel.STABLE
                     } else {
@@ -152,13 +163,11 @@ object YtDlpEngine {
             }
 
             if (isYouTube) {
-                var lastErr: Exception? = null
-                // Pass 1: try client fallback chain
                 val pass1 = tryYouTubeInfoChain(url, platform, onStatus)
                 if (pass1.isSuccess) return@withContext pass1
-                lastErr = pass1.exceptionOrNull() as? Exception
+                var lastErr = pass1.exceptionOrNull() as? Exception
 
-                // Auto-self-heal: outdated bundled yt-dlp causes "The page needs to be reloaded"
+                // Auto-update yt-dlp once on stale extractor / reload errors
                 if (lastErr != null && isYouTubeExtractorStaleError(lastErr) && !attemptedAutoUpdateThisSession) {
                     attemptedAutoUpdateThisSession = true
                     onStatus?.invoke("Updating yt-dlp for YouTube…")
@@ -194,12 +203,13 @@ object YtDlpEngine {
         platform: PlatformType,
         onStatus: ((String) -> Unit)?
     ): Result<MediaMetadata> {
+        var firstMeaningfulError: Exception? = null
         var lastError: Exception? = null
-        for ((idx, strategy) in YOUTUBE_CLIENT_STRATEGIES.withIndex()) {
+        for ((idx, strategy) in YOUTUBE_INFO_STRATEGIES.withIndex()) {
             try {
                 onStatus?.invoke(
                     if (idx == 0) "Fetching YouTube info…"
-                    else "Trying alternate YouTube mode (${idx + 1}/${YOUTUBE_CLIENT_STRATEGIES.size})…"
+                    else "Trying alternate YouTube mode (${idx + 1}/${YOUTUBE_INFO_STRATEGIES.size})…"
                 )
                 val request = YoutubeDLRequest(url).apply {
                     addOption("--no-playlist")
@@ -214,11 +224,11 @@ object YtDlpEngine {
                     }
                 }
                 val meta = parseVideoInfoToMetadata(url, platform, request)
-                winningYoutubeArgs[url] = strategy.extractorArgs
+                winningYoutubeStrategy[url] = strategy
                 return Result.success(meta)
             } catch (e: Exception) {
                 lastError = e
-                // Stop retrying if clearly private/unavailable/geo-blocked
+                if (firstMeaningfulError == null) firstMeaningfulError = e
                 val msg = e.message.orEmpty().lowercase()
                 if (msg.contains("private video") ||
                     msg.contains("has been removed") ||
@@ -228,7 +238,7 @@ object YtDlpEngine {
                 }
             }
         }
-        return Result.failure(lastError ?: IllegalStateException("YouTube extraction failed"))
+        return Result.failure(firstMeaningfulError ?: lastError ?: IllegalStateException("YouTube extraction failed"))
     }
 
     private fun parseVideoInfoToMetadata(
@@ -398,12 +408,21 @@ object YtDlpEngine {
         if (platform != PlatformType.YOUTUBE && platform != PlatformType.YOUTUBE_SHORTS) {
             return listOf(ClientStrategy("default", null, forceIpv4 = false))
         }
-        val cached = winningYoutubeArgs[url]
-        return if (winningYoutubeArgs.containsKey(url)) {
-            val preferred = ClientStrategy("cached", cached, forceIpv4 = false)
-            listOf(preferred) + YOUTUBE_CLIENT_STRATEGIES.filterNot { it.extractorArgs == cached }
+        val cached = winningYoutubeStrategy[url]
+        return if (cached != null) {
+            listOf(cached) + YOUTUBE_DOWNLOAD_STRATEGIES.filterNot {
+                it.extractorArgs == cached.extractorArgs &&
+                    it.forceIpv4 == cached.forceIpv4 &&
+                    it.progressiveOnly == cached.progressiveOnly
+            }
         } else {
-            YOUTUBE_CLIENT_STRATEGIES
+            YOUTUBE_DOWNLOAD_STRATEGIES
+        }
+    }
+
+    private fun cleanOutputDir(dir: File) {
+        dir.listFiles()?.forEach { file ->
+            runCatching { file.deleteRecursively() }
         }
     }
 
@@ -422,66 +441,99 @@ object YtDlpEngine {
 
         val ext = container.lowercase().let { if (it == "webm") "webm" else "mp4" }
         val outputTemplate = File(outputDir, "$fileBaseName.%(ext)s").absolutePath
+        val platform = PlatformType.detect(url)
+        val isYouTube = platform == PlatformType.YOUTUBE || platform == PlatformType.YOUTUBE_SHORTS
 
-        val formatSelector = if (ext == "mp4") {
-            "bestvideo[height<=$maxHeight][ext=mp4]+bestaudio[ext=m4a]/" +
-                "bestvideo[height<=$maxHeight]+bestaudio/" +
-                "best[height<=$maxHeight][ext=mp4]/" +
-                "best[height<=$maxHeight]/18/best"
-        } else {
-            "bestvideo[height<=$maxHeight][ext=webm]+bestaudio[ext=webm]/" +
-                "bestvideo[height<=$maxHeight]+bestaudio/" +
-                "best[height<=$maxHeight]/best"
+        val attemptDownload: (ClientStrategy) -> File = { strategy ->
+            // Always wipe partial fragments from any failed previous strategy
+            cleanOutputDir(outputDir)
+
+            val formatSelector = when {
+                strategy.progressiveOnly -> {
+                    "18/best[ext=mp4][vcodec!=none][acodec!=none]/best[vcodec!=none][acodec!=none]/best"
+                }
+                maxHeight <= 360 -> {
+                    "best[height<=360][ext=mp4][vcodec!=none][acodec!=none]/" +
+                        "18/" +
+                        "bestvideo[height<=360][ext=mp4]+bestaudio[ext=m4a]/" +
+                        "bestvideo[height<=360]+bestaudio/" +
+                        "best[height<=360]/best"
+                }
+                ext == "mp4" -> {
+                    "bestvideo[height<=$maxHeight][ext=mp4]+bestaudio[ext=m4a]/" +
+                        "bestvideo[height<=$maxHeight]+bestaudio/" +
+                        "best[height<=$maxHeight][ext=mp4][vcodec!=none][acodec!=none]/" +
+                        "best[height<=$maxHeight]/18/best"
+                }
+                else -> {
+                    "bestvideo[height<=$maxHeight][ext=webm]+bestaudio[ext=webm]/" +
+                        "bestvideo[height<=$maxHeight]+bestaudio/" +
+                        "best[height<=$maxHeight]/best"
+                }
+            }
+
+            val request = YoutubeDLRequest(url).apply {
+                addOption("--no-playlist")
+                addOption("--no-mtime")
+                addOption("--no-warnings")
+                addOption("--no-check-certificates")
+                addOption("--no-continue")
+                addOption("--force-overwrites")
+                addOption("--concurrent-fragments", "1")
+                addOption("--abort-on-unavailable-fragments")
+                addOption("--newline")
+                addOption("--retries", "4")
+                addOption("--fragment-retries", "4")
+                addOption("--extractor-retries", "2")
+                addOption("--file-access-retries", "3")
+                addOption("--socket-timeout", "20")
+                if (strategy.extractorArgs != null) {
+                    addOption("--extractor-args", strategy.extractorArgs)
+                }
+                if (strategy.forceIpv4) {
+                    addOption("--force-ipv4")
+                }
+                addOption("-f", formatSelector)
+                addOption("--merge-output-format", ext)
+                addOption("-o", outputTemplate)
+            }
+
+            var lastSpeed = ""
+            YoutubeDL.getInstance().execute(request, processId) { progress, etaInSeconds, line ->
+                val speed = FormatUtils.parseSpeedFromLog(line)
+                if (speed != null) lastSpeed = speed
+                val merging = line.contains("[Merger]", ignoreCase = true) ||
+                    line.contains("[Fixup", ignoreCase = true) ||
+                    line.contains("Merging formats", ignoreCase = true) ||
+                    line.contains("[VideoConvertor]", ignoreCase = true)
+                onProgress(
+                    DownloadProgressUpdate(
+                        percent = progress.coerceIn(0f, 100f),
+                        etaSeconds = etaInSeconds,
+                        speedText = lastSpeed,
+                        isMergingOrConverting = merging
+                    )
+                )
+            }
+
+            findOutputFile(outputDir, fileBaseName, ext)
+                ?: throw IllegalStateException("Download completed but output file could not be located.")
         }
 
         val strategies = buildStrategiesForDownload(url)
+        val errors = mutableListOf<String>()
+        var firstError: Exception? = null
         var lastError: Exception? = null
 
         for (strategy in strategies) {
             try {
-                val request = YoutubeDLRequest(url).apply {
-                    addOption("--no-playlist")
-                    addOption("--no-mtime")
-                    addOption("--no-warnings")
-                    addOption("--no-check-certificates")
-                    addOption("--newline")
-                    addOption("--retries", "6")
-                    addOption("--fragment-retries", "6")
-                    addOption("--socket-timeout", "20")
-                    if (strategy.extractorArgs != null) {
-                        addOption("--extractor-args", strategy.extractorArgs)
-                    }
-                    if (strategy.forceIpv4) {
-                        addOption("--force-ipv4")
-                    }
-                    addOption("-f", formatSelector)
-                    addOption("--merge-output-format", ext)
-                    addOption("-o", outputTemplate)
-                }
-
-                var lastSpeed = ""
-                YoutubeDL.getInstance().execute(request, processId) { progress, etaInSeconds, line ->
-                    val speed = FormatUtils.parseSpeedFromLog(line)
-                    if (speed != null) lastSpeed = speed
-                    val merging = line.contains("[Merger]", ignoreCase = true) ||
-                        line.contains("[Fixup", ignoreCase = true) ||
-                        line.contains("Merging formats", ignoreCase = true) ||
-                        line.contains("[VideoConvertor]", ignoreCase = true)
-                    onProgress(
-                        DownloadProgressUpdate(
-                            percent = progress.coerceIn(0f, 100f),
-                            etaSeconds = etaInSeconds,
-                            speedText = lastSpeed,
-                            isMergingOrConverting = merging
-                        )
-                    )
-                }
-
-                val outFile = findOutputFile(outputDir, fileBaseName, ext)
-                    ?: throw IllegalStateException("Download completed but output file could not be located.")
-                return@withContext outFile
+                val out = attemptDownload(strategy)
+                if (isYouTube) winningYoutubeStrategy[url] = strategy
+                return@withContext out
             } catch (e: Exception) {
                 lastError = e
+                if (firstError == null) firstError = e
+                errors.add("${strategy.label}: ${extractCoreYtDlpError(e)}")
                 val msg = e.message.orEmpty().lowercase()
                 if (msg.contains("canceled") || msg.contains("cancelled") || msg.contains("private video")) {
                     throw e
@@ -489,7 +541,42 @@ object YtDlpEngine {
             }
         }
 
-        throw lastError ?: IllegalStateException("Download failed across all strategies.")
+        // One automatic Nightly yt-dlp self-update & retry for YouTube failures
+        if (isYouTube && !attemptedAutoUpdateThisSession &&
+            (firstError != null && isYouTubeExtractorStaleError(firstError))
+        ) {
+            attemptedAutoUpdateThisSession = true
+            onProgress(
+                DownloadProgressUpdate(
+                    percent = 0f,
+                    etaSeconds = -1L,
+                    speedText = "Updating yt-dlp…",
+                    isMergingOrConverting = true
+                )
+            )
+            val updateRes = updateBinary(context, useNightly = true)
+            if (updateRes is UpdateResult.Updated || updateRes is UpdateResult.AlreadyUpToDate) {
+                for (strategy in listOf(
+                    ClientStrategy("post_update_default", "youtube:player_client=default,-tv,-android_vr", forceIpv4 = true),
+                    ClientStrategy("post_update_android", "youtube:player_client=android", forceIpv4 = true, progressiveOnly = true)
+                )) {
+                    try {
+                        val out = attemptDownload(strategy)
+                        winningYoutubeStrategy[url] = strategy
+                        return@withContext out
+                    } catch (e: Exception) {
+                        lastError = e
+                        errors.add("${strategy.label}: ${extractCoreYtDlpError(e)}")
+                    }
+                }
+            }
+        }
+
+        val summary = errors.distinct().take(2).joinToString(" | ")
+        throw Exception(
+            if (summary.isNotBlank()) summary
+            else (firstError?.message ?: lastError?.message ?: "Download failed across all strategies.")
+        )
     }
 
     suspend fun downloadAudio(
@@ -511,59 +598,77 @@ object YtDlpEngine {
             else -> "mp3"
         }
         val outputTemplate = File(outputDir, "$fileBaseName.%(ext)s").absolutePath
+        val platform = PlatformType.detect(url)
+        val isYouTube = platform == PlatformType.YOUTUBE || platform == PlatformType.YOUTUBE_SHORTS
+
+        val attemptAudio: (ClientStrategy) -> File = { strategy ->
+            cleanOutputDir(outputDir)
+            val request = YoutubeDLRequest(url).apply {
+                addOption("--no-playlist")
+                addOption("--no-mtime")
+                addOption("--no-warnings")
+                addOption("--no-check-certificates")
+                addOption("--no-continue")
+                addOption("--force-overwrites")
+                addOption("--concurrent-fragments", "1")
+                addOption("--abort-on-unavailable-fragments")
+                addOption("--newline")
+                addOption("--retries", "4")
+                addOption("--fragment-retries", "4")
+                addOption("--extractor-retries", "2")
+                addOption("--socket-timeout", "20")
+                if (strategy.extractorArgs != null) {
+                    addOption("--extractor-args", strategy.extractorArgs)
+                }
+                if (strategy.forceIpv4) {
+                    addOption("--force-ipv4")
+                }
+                addOption("-f", "bestaudio/best")
+                addOption("-x")
+                addOption("--audio-format", ext)
+                if (ext != "wav") {
+                    addOption("--audio-quality", "${bitrateKbps}K")
+                }
+                addOption("--embed-metadata")
+                addOption("-o", outputTemplate)
+            }
+
+            var lastSpeed = ""
+            YoutubeDL.getInstance().execute(request, processId) { progress, etaInSeconds, line ->
+                val speed = FormatUtils.parseSpeedFromLog(line)
+                if (speed != null) lastSpeed = speed
+                val converting = line.contains("[ExtractAudio]", ignoreCase = true) ||
+                    line.contains("[Metadata]", ignoreCase = true) ||
+                    line.contains("[FFmpeg", ignoreCase = true) ||
+                    (line.contains("Destination:", ignoreCase = true) && progress >= 99f)
+                onProgress(
+                    DownloadProgressUpdate(
+                        percent = progress.coerceIn(0f, 100f),
+                        etaSeconds = etaInSeconds,
+                        speedText = lastSpeed,
+                        isMergingOrConverting = converting
+                    )
+                )
+            }
+
+            findOutputFile(outputDir, fileBaseName, ext)
+                ?: throw IllegalStateException("Audio extraction completed but output file could not be located.")
+        }
+
         val strategies = buildStrategiesForDownload(url)
+        val errors = mutableListOf<String>()
+        var firstError: Exception? = null
         var lastError: Exception? = null
 
         for (strategy in strategies) {
             try {
-                val request = YoutubeDLRequest(url).apply {
-                    addOption("--no-playlist")
-                    addOption("--no-mtime")
-                    addOption("--no-warnings")
-                    addOption("--no-check-certificates")
-                    addOption("--newline")
-                    addOption("--retries", "6")
-                    addOption("--fragment-retries", "6")
-                    addOption("--socket-timeout", "20")
-                    if (strategy.extractorArgs != null) {
-                        addOption("--extractor-args", strategy.extractorArgs)
-                    }
-                    if (strategy.forceIpv4) {
-                        addOption("--force-ipv4")
-                    }
-                    addOption("-f", "bestaudio/best")
-                    addOption("-x")
-                    addOption("--audio-format", ext)
-                    if (ext != "wav") {
-                        addOption("--audio-quality", "${bitrateKbps}K")
-                    }
-                    addOption("--embed-metadata")
-                    addOption("-o", outputTemplate)
-                }
-
-                var lastSpeed = ""
-                YoutubeDL.getInstance().execute(request, processId) { progress, etaInSeconds, line ->
-                    val speed = FormatUtils.parseSpeedFromLog(line)
-                    if (speed != null) lastSpeed = speed
-                    val converting = line.contains("[ExtractAudio]", ignoreCase = true) ||
-                        line.contains("[Metadata]", ignoreCase = true) ||
-                        line.contains("[FFmpeg", ignoreCase = true) ||
-                        (line.contains("Destination:", ignoreCase = true) && progress >= 99f)
-                    onProgress(
-                        DownloadProgressUpdate(
-                            percent = progress.coerceIn(0f, 100f),
-                            etaSeconds = etaInSeconds,
-                            speedText = lastSpeed,
-                            isMergingOrConverting = converting
-                        )
-                    )
-                }
-
-                val outFile = findOutputFile(outputDir, fileBaseName, ext)
-                    ?: throw IllegalStateException("Audio extraction completed but output file could not be located.")
-                return@withContext outFile
+                val out = attemptAudio(strategy)
+                if (isYouTube) winningYoutubeStrategy[url] = strategy
+                return@withContext out
             } catch (e: Exception) {
                 lastError = e
+                if (firstError == null) firstError = e
+                errors.add("${strategy.label}: ${extractCoreYtDlpError(e)}")
                 val msg = e.message.orEmpty().lowercase()
                 if (msg.contains("canceled") || msg.contains("cancelled") || msg.contains("private video")) {
                     throw e
@@ -571,7 +676,28 @@ object YtDlpEngine {
             }
         }
 
-        throw lastError ?: IllegalStateException("Audio download failed across all strategies.")
+        if (isYouTube && !attemptedAutoUpdateThisSession &&
+            (firstError != null && isYouTubeExtractorStaleError(firstError))
+        ) {
+            attemptedAutoUpdateThisSession = true
+            val updateRes = updateBinary(context, useNightly = true)
+            if (updateRes is UpdateResult.Updated || updateRes is UpdateResult.AlreadyUpToDate) {
+                try {
+                    return@withContext attemptAudio(
+                        ClientStrategy("post_update_android", "youtube:player_client=android", forceIpv4 = true)
+                    )
+                } catch (e: Exception) {
+                    lastError = e
+                    errors.add("post_update_android: ${extractCoreYtDlpError(e)}")
+                }
+            }
+        }
+
+        val summary = errors.distinct().take(2).joinToString(" | ")
+        throw Exception(
+            if (summary.isNotBlank()) summary
+            else (firstError?.message ?: lastError?.message ?: "Audio download failed across all strategies.")
+        )
     }
 
     fun cancelProcess(processId: String) {
@@ -589,12 +715,24 @@ object YtDlpEngine {
             lower.contains("unable to extract") ||
             lower.contains("requested format is not available") ||
             lower.contains("http error 403") ||
+            lower.contains("403") ||
             lower.contains("unplayable")
+    }
+
+    private fun extractCoreYtDlpError(e: Throwable): String {
+        val msg = e.message.orEmpty()
+        val errorLine = msg.lineSequence()
+            .firstOrNull { it.contains("ERROR:", ignoreCase = true) }
+            ?.substringAfter("ERROR:", "")
+            ?.trim()
+        return (errorLine?.takeIf { it.isNotBlank() } ?: msg.lines().lastOrNull().orEmpty())
+            .take(120)
     }
 
     private fun findOutputFile(dir: File, baseName: String, preferredExt: String): File? {
         val exact = File(dir, "$baseName.$preferredExt")
         if (exact.exists() && exact.length() > 0L) return exact
+        val fragRegex = Regex("\\.f\\d+\\.")
         return dir.listFiles()
             ?.filter {
                 it.isFile &&
@@ -602,7 +740,9 @@ object YtDlpEngine {
                     it.name.startsWith(baseName) &&
                     !it.name.endsWith(".part") &&
                     !it.name.endsWith(".ytdl") &&
-                    !it.name.endsWith(".temp")
+                    !it.name.endsWith(".temp") &&
+                    !it.name.endsWith(".aria2") &&
+                    !fragRegex.containsMatchIn(it.name)
             }
             ?.maxByOrNull { it.lastModified() }
     }
@@ -611,8 +751,10 @@ object YtDlpEngine {
         val msg = e.message.orEmpty()
         val lower = msg.lowercase()
         return when {
+            lower.contains("http error 403") || lower.contains("403: forbidden") ->
+                "YouTube rejected the stream (HTTP 403). ${extractCoreYtDlpError(e)}"
             lower.contains("page needs to be reloaded") ->
-                "YouTube blocked this request (outdated yt-dlp or IP limit). Tap \"Update yt-dlp & Retry\" below."
+                "YouTube requested reload. Update yt-dlp (Nightly) in Settings or retry. [${extractCoreYtDlpError(e)}]"
             lower.contains("private video") || lower.contains("sign in to confirm") || lower.contains("login required") ->
                 "This video is private or requires sign-in."
             lower.contains("video unavailable") || lower.contains("not available") || lower.contains("has been removed") ->
@@ -624,12 +766,8 @@ object YtDlpEngine {
             lower.contains("geo") || lower.contains("country") ->
                 "This media is restricted in your region."
             e is YoutubeDLException ->
-                msg.lineSequence().firstOrNull { it.contains("ERROR:", ignoreCase = true) }
-                    ?.substringAfter("ERROR:", "")
-                    ?.trim()
-                    ?.takeIf { it.isNotBlank() }
-                    ?: "Failed to process this link. Try updating yt-dlp in Settings."
-            msg.isNotBlank() -> msg.take(180)
+                extractCoreYtDlpError(e).ifBlank { "Failed to process this link. Try updating yt-dlp in Settings." }
+            msg.isNotBlank() -> msg.take(240)
             else -> "An unexpected error occurred."
         }
     }
